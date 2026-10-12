@@ -135,7 +135,7 @@ tests/
 Requires [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 for the project if it is missing. From Phase 2 on, development needs a Linux kernel (WSL2 or a Linux VM) for gVisor and Tetragon.
 
 ```bash
-git clone <repo-url> forge
+git clone https://github.com/ymhamdi/FORGE-Agentic-OPS.git forge
 cd forge
 cp .env.example .env    # then fill in your provider key and model ids
 uv sync
@@ -153,3 +153,7 @@ uv run pytest
 ## A note on compliance
 
 FORGE is designed to produce ISO/IEC 42001-style evidence: event logs, an impact assessment, V&V records, data provenance and human-oversight records. It is not "42001 compliant" or certified. ISO 42001 certifies an organization's AI management system, not a piece of software.
+
+## License
+
+[MIT](LICENSE)
