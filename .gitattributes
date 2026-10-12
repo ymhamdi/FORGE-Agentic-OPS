@@ -1,0 +1,6 @@
+# Store and check out text as LF so Windows, WSL2, containers and CI agree.
+* text=auto eol=lf
+
+*.pdf binary
+*.png binary
+*.jpg binary

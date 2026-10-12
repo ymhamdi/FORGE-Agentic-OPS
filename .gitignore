@@ -1,0 +1,45 @@
+# Secrets: commit .env.example, never .env
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+
+# C++ simulator (sim/)
+build/
+cmake-build-*/
+*.o
+*.obj
+
+# Generated data and model artifacts: regenerated or stored in the registry, never committed
+/data/
+spark-warehouse/
+metastore_db/
+checkpoints/
+mlruns/
+*.ckpt
+*.pt
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Claude Code local files
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
