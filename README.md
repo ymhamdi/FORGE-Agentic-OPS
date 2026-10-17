@@ -145,7 +145,7 @@ uv run pytest
 
 ## Documentation
 
-- [docs/PROPOSAL.pdf](docs/PROPOSAL.pdf): the full design (architecture, agents, security model, evals, roadmap).
+- [docs/PROPOSAL.md](docs/PROPOSAL.md): the full design (architecture, agents, security model, evals, roadmap). The original is [PROPOSAL.pdf](docs/PROPOSAL.pdf).
 - [docs/adr/](docs/adr/): architecture decision records.
 - [docs/learning-log.md](docs/learning-log.md): what each phase taught, in my own words.
 - [CLAUDE.md](CLAUDE.md): FORGE is built learning-first with Claude Code as a pair programmer; this is the working agreement.
