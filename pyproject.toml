@@ -11,10 +11,15 @@ dev = [
     "pytest>=8.4",
     "ruff>=0.12",
 ]
+labs = [
+    "openai>=3.35.1",
+]
 
 [tool.uv]
 # Not an installable package yet; uv only manages the environment.
 package = false
+# Plain `uv sync` (and CI) installs the labs SDKs too.
+default-groups = ["dev", "labs"]
 
 [tool.ruff]
 line-length = 100
@@ -35,4 +40,5 @@ select = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra --strict-markers"
