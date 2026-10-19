@@ -1,8 +1,4 @@
-"""Lab 0.1 checks with a scripted fake client: no network, no API key.
-
-While run_agent still raises NotImplementedError, the loop tests show as xfail. Once the loop
-is written they must pass (any other error is a real failure); then delete the xfail marker.
-"""
+"""Lab 0.1 checks with a scripted fake client: no network, no API key."""
 
 import copy
 import inspect
@@ -17,10 +13,6 @@ from openai.types.chat import ChatCompletion
 
 from labs.lab01_agent_loop.loop import TOOLS, run_agent
 from labs.lab01_agent_loop.tank import T0_C, T_AMB_C, tank_temperature
-
-loop_todo = pytest.mark.xfail(
-    raises=NotImplementedError, reason="TODO(human): run_agent loop body not written yet"
-)
 
 
 def reply(content: str | None = None, *calls: tuple[str, str, dict[str, Any]]) -> ChatCompletion:
@@ -67,8 +59,6 @@ def test_tank_cools_from_t0_toward_ambient() -> None:
 
 
 def test_tools_schema_matches_python_signature() -> None:
-    if not TOOLS:
-        pytest.xfail("TODO(human): TOOLS schema not written yet")
     (tool,) = TOOLS
     fn = tool["function"]
     assert tool["type"] == "function"
@@ -79,7 +69,6 @@ def test_tools_schema_matches_python_signature() -> None:
     assert set(fn["parameters"].get("required", [])) == required
 
 
-@loop_todo
 def test_tool_call_then_final_answer() -> None:
     client = FakeClient(
         [
@@ -100,7 +89,6 @@ def test_tool_call_then_final_answer() -> None:
     assert result.messages[-1] == {"role": "assistant", "content": "About 74.7 degC."}
 
 
-@loop_todo
 def test_max_steps_stops_a_model_that_never_stops() -> None:
     forever = itertools.repeat(reply(None, ("call_n", "tank_temperature", {"t_s": 60})))
     client = FakeClient(forever)
@@ -110,7 +98,6 @@ def test_max_steps_stops_a_model_that_never_stops() -> None:
     assert result.steps == len(client.calls) == 3
 
 
-@loop_todo
 def test_every_tool_call_gets_exactly_one_result() -> None:
     client = FakeClient(
         [

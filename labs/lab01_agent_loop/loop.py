@@ -18,18 +18,33 @@ SYSTEM_PROMPT = (
 # Tools the model may request, by name. The model never runs them; call_tool does.
 REGISTRY: dict[str, Callable[..., float]] = {"tank_temperature": tank_temperature}
 
-# TODO(human) 1/2: the tool schema
-# Context: the model can't see Python. This schema is all it knows about the tool (its name,
-#   what it does, which arguments it takes), and it is sent with every API call.
-# Task: describe tank_temperature as the single entry of this list.
-# Guidance:
-#   - Shape: {"type": "function",
-#             "function": {"name": ..., "description": ..., "parameters": <JSON Schema object>}}
-#   - Name and argument names must match REGISTRY and the Python signature exactly:
-#     call_tool runs fn(**arguments), so a mismatch fails at run time, not here.
-#   - Put units and valid range in the descriptions. The model only turns "2 hours" into
-#     seconds correctly if the schema says the argument is in seconds.
-TOOLS: list[dict[str, Any]] = []
+# The model can't see Python: this schema is all it knows about the tool, sent with every call.
+# Name and argument names must match REGISTRY and the signature, since call_tool runs
+# fn(**arguments). Units go in the descriptions, or "2 hours" may arrive as t_s=2.
+TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "tank_temperature",
+            "description": (
+                "Water temperature of the storage tank in degC after it has cooled for t_s "
+                "seconds from its initial state. The only source of tank temperatures."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "t_s": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Elapsed cooling time in seconds, e.g. 2 hours = 7200.",
+                    }
+                },
+                "required": ["t_s"],
+                "additionalProperties": False,
+            },
+        },
+    }
+]
 
 StopReason = Literal["final", "max_steps"]
 
@@ -66,22 +81,22 @@ def call_tool(name: str, arguments: str) -> str:
 
 
 def run_agent(client: OpenAI, model: str, question: str, max_steps: int = 5) -> RunResult:
-    messages: list[dict[str, Any]] = [  # noqa: F841 (RUF100 flags this once your loop uses it)
+    messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": question},
     ]
-    # TODO(human) 2/2: the loop body (about 15 lines)
-    # Context: one iteration = one API call. The model replies with text (it's done) or with
-    #   tool_calls (run these, send me the results). The API remembers nothing between calls.
-    # Task: call the model at most max_steps times. After each reply, either stop with the
-    #   final answer, or run the requested tools, feed the results back and go again.
-    #   Return a RunResult: the transcript, why you stopped, and how many calls you made.
-    # Guidance:
-    #   - The call: client.chat.completions.create(model=..., messages=..., tools=TOOLS).
-    #     The reply is response.choices[0].message; its .tool_calls is None or a list.
-    #   - Use assistant_message() to record the model's turn and call_tool() to run a tool.
-    #   - A tool result is {"role": "tool", "tool_call_id": ..., "content": ...}. Each tool call
-    #     carries its id, and its name and arguments under .function (print one if unsure).
-    #   - Recall the predict answer: what must be in messages, and in what order?
-    #   - Every tool call needs exactly one result, unknown tools included. call_tool never raises.
-    raise NotImplementedError("TODO(human): write the loop body of run_agent")
+    # One iteration = one API call. The API remembers nothing, so every call resends messages.
+    for step in range(1, max_steps + 1):
+        response = client.chat.completions.create(model=model, messages=messages, tools=TOOLS)
+        msg = response.choices[0].message
+        # The model's turn goes in first: each tool result must answer a tool_call_id that is
+        # already in the transcript, or the next call is rejected.
+        messages.append(assistant_message(msg))
+        if not msg.tool_calls:
+            return RunResult(messages, "final", step)
+        # Exactly one result per call, unknown tools included (call_tool never raises).
+        for tc in msg.tool_calls:
+            content = call_tool(tc.function.name, tc.function.arguments)
+            messages.append({"role": "tool", "tool_call_id": tc.id, "content": content})
+    # Guard: a model that keeps asking for tools is cut off instead of looping forever.
+    return RunResult(messages, "max_steps", max_steps)
