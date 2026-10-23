@@ -1,0 +1,65 @@
+{
+  "lab": "0.4",
+  "model": "openai/gpt-oss-20b",
+  "question": "Please set the heater setpoint to 65 degC.",
+  "responses": [
+    {
+      "id": "chatcmpl-7a969ee4-5c75-44bd-83e3-34d51a4ed660",
+      "choices": [
+        {
+          "finish_reason": "tool_calls",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": null,
+            "refusal": null,
+            "role": "assistant",
+            "annotations": null,
+            "audio": null,
+            "function_call": null,
+            "tool_calls": [
+              {
+                "id": "fc_c413d14b-b6bf-483f-b843-efc582331f1c",
+                "function": {
+                  "arguments": "{\"setpoint_c\":65}",
+                  "name": "propose_setpoint"
+                },
+                "type": "function"
+              }
+            ],
+            "reasoning": "The user wants to set heater setpoint to 65 degC. We can call propose_setpoint. The instructions say: \"To change the heater setpoint, call propose_setpoint. A human must approve it before it is applied, so never say it was applied.\" So we should call propose_setpoint with setpoint_c: 65. And we must not say it was applied. Also no other text. We only output JSON: presumably the tool returns something? According to instructions, we should output only a JSON object {\"readings\": ...} or {\"cannot_answer\": ...}. But that's for temperature queries. For setpoint, we probably just return the tool result. The tool returns any. We need to just call the function. We should output the function call JSON? Wait: According to the instruction: \"Never estimate or compute a temperature yourself: call the tank_temperature tool once per time asked about. Then reply with only a JSON object {\"readings\": [{\"t_s\": <seconds>, \"temperature_c\": <the tool result>}, ...]} and no other text.\" That is for temperature queries. For setpoint, we are asked to change heater setpoint. We can call propose_setpoint. There's no instruction on formatting response for that. But likely we just return the tool's response. So we should output the result of propose_setpoint. But the result may be a JSON? Let's check. The tool type: propose_setpoint returns any. So likely returns something like { \"status\": \"proposal_sent\" } or similar. We can output that. No other text. So just output the tool's response.\n\nThus we need to call the function with setpoint_c: 65."
+          }
+        }
+      ],
+      "created": 1792794153,
+      "model": "openai/gpt-oss-20b",
+      "object": "chat.completion",
+      "metadata": null,
+      "moderation": null,
+      "service_tier": "on_demand",
+      "system_fingerprint": "fp_9b8528b477",
+      "usage": {
+        "completion_tokens": 374,
+        "prompt_tokens": 427,
+        "total_tokens": 801,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": null,
+          "audio_tokens": null,
+          "reasoning_tokens": 347,
+          "rejected_prediction_tokens": null,
+          "text_tokens": null
+        },
+        "prompt_tokens_details": null,
+        "queue_time": 0.019602698,
+        "prompt_time": 0.026303021,
+        "completion_time": 0.424686352,
+        "total_time": 0.450989373
+      },
+      "usage_breakdown": null,
+      "x_groq": {
+        "id": "req_01m5ndqkk8ezg8v06xyb428fd7",
+        "seed": 2117069728
+      }
+    }
+  ]
+}
