@@ -2,6 +2,7 @@
 
 uv run python -m labs.lab06_eval --offline              # reference model: a harness self-test
 uv run --env-file .env python -m labs.lab06_eval --k 3  # the live model, 3 runs per case
+uv run --env-file .env python -m labs.lab06_eval --k 3 --case days-10   # one case only
 
 Run it on a clean tree: the results file records the git SHA and whether the tree was dirty.
 """
@@ -21,9 +22,11 @@ def main() -> None:
     parser.add_argument("--offline", action="store_true", help="use the reference model")
     parser.add_argument("--k", type=int, default=5, help="runs per case")
     parser.add_argument("--pause", type=float, default=2.0, help="seconds between live runs")
+    parser.add_argument("--case", action="append", help="run only this case id (repeatable)")
     args = parser.parse_args()
 
-    cases = load_cases()
+    # A subset hashes differently from the full set, so its numbers can't pass for the full set's.
+    cases = [c for c in load_cases() if not args.case or c.id in args.case]
     if args.offline:
         results = run_eval(lambda: ReferenceModel(cases), MODEL_ID, cases, args.k)
     else:
