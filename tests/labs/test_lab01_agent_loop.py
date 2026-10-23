@@ -1,53 +1,14 @@
 """Lab 0.1 checks with a scripted fake client: no network, no API key."""
 
-import copy
 import inspect
 import itertools
 import json
-from collections.abc import Iterable
-from types import SimpleNamespace
-from typing import Any
 
 import pytest
-from openai.types.chat import ChatCompletion
 
 from labs.lab01_agent_loop.loop import TOOLS, run_agent
 from labs.lab01_agent_loop.tank import T0_C, T_AMB_C, tank_temperature
-
-
-def reply(content: str | None = None, *calls: tuple[str, str, dict[str, Any]]) -> ChatCompletion:
-    """One scripted model reply: final text, or tool calls given as (id, name, args)."""
-    tool_calls = [
-        {"id": cid, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
-        for cid, name, args in calls
-    ]
-    message = {"role": "assistant", "content": content, "tool_calls": tool_calls or None}
-    finish = "tool_calls" if tool_calls else "stop"
-    return ChatCompletion.model_validate(
-        {
-            "id": "fake",
-            "object": "chat.completion",
-            "created": 0,
-            "model": "fake",
-            "choices": [{"index": 0, "finish_reason": finish, "message": message}],
-        }
-    )
-
-
-class FakeClient:
-    """Stands in for OpenAI(): replays scripted replies and records what each call was sent."""
-
-    def __init__(self, replies: Iterable[ChatCompletion]) -> None:
-        self._replies = iter(replies)
-        self.calls: list[dict[str, Any]] = []
-        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
-
-    def _create(self, *, messages: list[dict[str, Any]], **kwargs: object) -> ChatCompletion:
-        # Copy: the loop keeps appending to the same list after this call returns.
-        self.calls.append({"messages": copy.deepcopy(messages), **kwargs})
-        scripted = next(self._replies, None)
-        assert scripted is not None, "the loop called the model more times than scripted"
-        return scripted
+from tests.labs.fakes import FakeClient, reply
 
 
 def test_tank_cools_from_t0_toward_ambient() -> None:
