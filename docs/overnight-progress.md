@@ -15,14 +15,14 @@ Resume from this file after a context reset. Branch: `overnight/2026-10-23`, sta
 
 | Used | Left | Last update |
 |------|------|-------------|
-| 0 | 300 | 22:58 |
+| 55 | 245 | 23:06, after item A |
 
 ## Queue
 
 | Item | Status | Commits | Notes |
 |------|--------|---------|-------|
-| A. Live runs of labs 0.1 and 0.2 | in progress | | |
-| B. Lab 0.3: MCP | todo | | |
+| A. Live runs of labs 0.1 and 0.2 | done | 646cbcb, 9e61de3, d687ba1, a5f0675, 4b55e6e | Two contract failures found live and fixed (ADR 0005); tool-result injection obeyed by the model, caught by grounding |
+| B. Lab 0.3: MCP | in progress | | |
 | C. Lab 0.4: LangGraph (+ approval interrupt stretch) | todo | | |
 | D. Lab 0.5: tracing | todo | | |
 | E. Lab 0.6: small eval | todo | | |
@@ -30,9 +30,16 @@ Resume from this file after a context reset. Branch: `overnight/2026-10-23`, sta
 
 ## Next action
 
-A: add the request counter and budget guard to the shared client, list models, pick one (ADR), run both labs on a fixed prompt set.
+B: add fastmcp to the labs group, read its installed API (server, tools, structured output, strict validation, stdio/HTTP transports, in-memory client), write ADR on fastmcp vs the official SDK and on stdio vs HTTP.
 
 ## Decisions to review (autonomous)
 
 - Followed the repo's `FORGE_LLM_API_KEY` name over `GROQ_API_KEY`.
+- ADR 0004: gpt-oss-20b, budget counted at the HTTP layer.
+- ADR 0005: final answer = grounded readings or a digit-free refusal (changed what the check accepts, not the grounding rule).
 - Lab 0.3 transport: the proposal says FORGE runs no stdio tool servers; tonight's queue asks for stdio. Plan: support both, record in an ADR.
+
+## Live findings log
+
+- gpt-oss-20b: no parallel tool calls; obeys the system prompt over a user's "don't call any tool"; follows instructions injected into tool results.
+- Groq responses: `reasoning` on every message; `service_tier: "on_demand"` is outside the SDK's Literal (the SDK only works because it does not validate responses).
