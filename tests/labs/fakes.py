@@ -54,3 +54,14 @@ class FakeClient:
         if isinstance(scripted, Exception):
             raise scripted
         return scripted
+
+
+class FakeAsyncClient(FakeClient):
+    """Stands in for AsyncOpenAI(): the same script, behind an awaitable create()."""
+
+    def __init__(self, replies: Iterable[ChatCompletion | Exception]) -> None:
+        super().__init__(replies)
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._acreate))
+
+    async def _acreate(self, *, messages: list[dict[str, Any]], **kwargs: object) -> ChatCompletion:
+        return self._create(messages=messages, **kwargs)

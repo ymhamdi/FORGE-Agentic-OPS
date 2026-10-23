@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx2
-from openai import DefaultHttpxClient, OpenAI, OpenAIError
+from openai import AsyncOpenAI, DefaultAsyncHttpxClient, DefaultHttpxClient, OpenAI, OpenAIError
 
 BUDGET_FILE = Path("runs/budget.json")
 # The SDK retries 408/409/429/5xx itself, honoring Retry-After up to 120 s (ADR 0003).
@@ -57,18 +57,31 @@ def budget_from_env() -> RequestBudget:
     return RequestBudget(BUDGET_FILE, int(limit) if limit else None)
 
 
+def _client_options() -> dict[str, object]:
+    # Short timeout: a hung request should fail the lab run, not stall it.
+    return {
+        "base_url": _env("FORGE_LLM_BASE_URL"),
+        "api_key": _env("FORGE_LLM_API_KEY"),
+        "timeout": 30.0,
+        "max_retries": MAX_RETRIES,
+    }
+
+
 def make_client(budget: RequestBudget | None = None) -> OpenAI:
     budget = budget or budget_from_env()
     # DefaultHttpxClient keeps the SDK's own timeouts and limits; a plain httpx2.Client wouldn't.
     http_client = DefaultHttpxClient(event_hooks={"request": [budget]})
-    # Short timeout: a hung request should fail the lab run, not stall it.
-    return OpenAI(
-        base_url=_env("FORGE_LLM_BASE_URL"),
-        api_key=_env("FORGE_LLM_API_KEY"),
-        timeout=30.0,
-        max_retries=MAX_RETRIES,
-        http_client=http_client,
-    )
+    return OpenAI(**_client_options(), http_client=http_client)
+
+
+def make_async_client(budget: RequestBudget | None = None) -> AsyncOpenAI:
+    counter = budget or budget_from_env()
+
+    async def count(request: httpx2.Request) -> None:  # an AsyncClient awaits its hooks
+        counter(request)
+
+    http_client = DefaultAsyncHttpxClient(event_hooks={"request": [count]})
+    return AsyncOpenAI(**_client_options(), http_client=http_client)
 
 
 def fast_model() -> str:
