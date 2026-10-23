@@ -111,6 +111,9 @@ def run_eval(
     budget: RequestBudget | None = None,
     pause_s: float = 0.0,
 ) -> dict[str, Any]:
+    # Provenance of the code that runs, taken before it runs: editing the tree during a long
+    # live eval must not change what the results file says about it.
+    provenance = git_provenance()
     started = datetime.now(UTC).isoformat(timespec="seconds")
     used_before = budget.used() if budget else None
     runs: list[dict[str, Any]] = []
@@ -144,7 +147,7 @@ def run_eval(
             break
     return {
         "schema": 1,
-        **git_provenance(),
+        **provenance,
         "model": model,
         "dataset": CASES_FILE.name,
         "dataset_hash": dataset_hash(cases),

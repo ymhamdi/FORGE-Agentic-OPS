@@ -9,6 +9,7 @@ import pytest
 from openai.types.chat import ChatCompletion
 
 from labs.lab01_agent_loop.tank import tank_temperature
+from labs.lab06_eval import harness
 from labs.lab06_eval.harness import (
     Case,
     Expect,
@@ -121,3 +122,18 @@ def test_pass_hat_k_needs_every_run_to_pass() -> None:
     ]
     summary = summarize(cases, runs, k=2)
     assert (summary["pass_at_1"], summary["pass_hat_k"]) == (0.75, 0.5)
+
+
+def test_provenance_is_taken_before_any_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Fails if provenance is read after the runs, when the tree may have changed (it was).
+    cases = [c for c in load_cases() if c.id == "hours-2"]
+    started = []
+
+    def model() -> ReferenceModel:
+        started.append(True)
+        return ReferenceModel(cases)
+
+    monkeypatch.setattr(
+        harness, "git_provenance", lambda: {"git_sha": "0" * 40, "git_dirty": bool(started)}
+    )
+    assert run_eval(model, MODEL_ID, cases, k=1)["git_dirty"] is False
