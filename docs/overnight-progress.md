@@ -15,7 +15,7 @@ Resume from this file after a context reset. Branch: `overnight/2026-10-23`, sta
 
 | Used | Left | Last update |
 |------|------|-------------|
-| 66 | 234 | 23:17, after item B |
+| 71 | 229 | 23:23, after item C |
 
 ## Queue
 
@@ -23,14 +23,14 @@ Resume from this file after a context reset. Branch: `overnight/2026-10-23`, sta
 |------|--------|---------|-------|
 | A. Live runs of labs 0.1 and 0.2 | done | 646cbcb, 9e61de3, d687ba1, a5f0675, 4b55e6e | Two contract failures found live and fixed (ADR 0005); tool-result injection obeyed by the model, caught by grounding |
 | B. Lab 0.3: MCP | done | b6a4b67, beaf000, 76d18d3, 6024f21, 17cb61e | stdio and HTTP both run live; tool-poisoning break-it led to tool pinning (ADR 0008) |
-| C. Lab 0.4: LangGraph (+ approval interrupt stretch) | in progress | | |
-| D. Lab 0.5: tracing | todo | | |
+| C. Lab 0.4: LangGraph (+ approval interrupt stretch) | done, stretch included | c4df7e0, 4596052, a40d379 | live question + live approved setpoint; stale-state break-it refused by compare-and-set |
+| D. Lab 0.5: tracing | in progress | | |
 | E. Lab 0.6: small eval | todo | | |
 | Final report | todo | | |
 
 ## Next action
 
-C: add langgraph, read its installed API (StateGraph, reducers, conditional edges, checkpointer, interrupt/Command), rebuild the 0.2 loop as model -> tools -> validate/repair -> grounding -> end with the repair budget in state; then the approval interrupt (sha256 of canonical JSON, match/mismatch/replay tests).
+D: add opentelemetry-api/sdk (+ semantic-conventions), check GenAI attributes in the installed version, instrument lab 0.4 (run span > model/tool/validation/repair spans), console/file exporter for runs, in-memory exporter test of the span tree, ADR.
 
 ## Decisions to review (autonomous)
 
@@ -40,6 +40,8 @@ C: add langgraph, read its installed API (StateGraph, reducers, conditional edge
 - ADR 0006: standalone FastMCP 4, strict validation on the server, result validated on the client.
 - ADR 0007: stdio default + HTTP kept (proposal says FORGE itself runs no stdio servers).
 - ADR 0008: tool pinning by hash; canonical JSON close to but not exactly RFC 8785.
+- ADR 0009: lab 0.4 graph: raw SDK in nodes, plain-data state, budgets in state, schema+grounding in one node.
+- ADR 0010: approval tokens HMAC-signed, single attempt, 300 s TTL, payload hash + plant_state_version, verified by the plant.
 
 ## Live findings log
 

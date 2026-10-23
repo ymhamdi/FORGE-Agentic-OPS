@@ -172,3 +172,57 @@ Written by Claude in "just do it" mode while I was away. The questions at the en
 3. It proves the listing is byte-for-byte the one that was reviewed, so it catches rogue and rug-pulled servers. It doesn't prove that what was reviewed is safe, or that the server's code behaves as its description says.
 
 </details>
+
+## 2026-10-23 (overnight, autonomous): Lab 0.4, the agent as a LangGraph graph, with an approval gate
+
+- **What was built:** `labs/lab04_langgraph/`, on langgraph 1.2.16.
+  - **The graph** ([ADR 0009](adr/0009-lab-0-4-graph-shape-and-state.md)):
+    - `model` → `tools` → `model` loops; with no tool calls, `model` → `check_answer` → END or a repair.
+    - The state is typed, with append reducers for the transcript, the results and the counters.
+    - Budgets live in the state, and an in-memory checkpointer keeps one thread per run.
+  - **The approval gate** ([ADR 0010](adr/0010-approval-token-bound-to-payload-hash.md)): a `propose_setpoint` tool pauses the graph with `interrupt()`. A human resumes it with a token bound to the sha256 of the canonical payload. The simulated plant, not the graph, verifies the signature, single use, expiry, the payload hash, and a compare-and-set on `plant_state_version`.
+- **What LangGraph adds over lab 0.1:**
+  - explicit, inspectable routing (conditional edges instead of `if` inside a `for`),
+  - typed state with reducers,
+  - checkpoints per thread, so a run can stop and continue in another process,
+  - `interrupt`/`Command(resume=...)` for a human in the loop,
+  - `update_state` (which is also exactly how a payload can change after approval).
+  
+  What it does not add: the model call, the tools, the validation or the grounding. Those are lab 0.2's code, unchanged.
+- **What happened live:** a two-reading comparison stayed grounded in 3 model calls. "Set the heater to 65 degC" paused at the approval with the payload and its hash, was approved, and was applied (plant version 0→1).
+- **Break-it experiment (stale state):** the model proposed 65 degC against plant version 0. While the graph waited, another approved change landed (70 degC, version 1). The human then approved the stale proposal exactly as shown. The token was genuine and the hash matched, and the plant's compare-and-set refused it ("plant state changed since the proposal"). The lesson: binding to the payload is not enough; the payload must also bind to the state it was computed against.
+- **What I skipped learning:**
+  - writing the state reducers and routing functions myself (these were `TODO(human)` material in CLAUDE.md),
+  - why `interrupt()` re-runs the whole node on resume, and why nothing with a side effect may come before it,
+  - checkpointers and threads (`thread_id`), `get_state` and `update_state`,
+  - HMAC versus asymmetric signatures, and why the actuator must verify instead of trusting the graph,
+  - compare-and-set (optimistic concurrency) as the defense against stale approvals.
+- **Interview question it answers:** "How does your human-in-the-loop approval stop 'approve A, execute B', and what else can go wrong between approval and execution?"
+
+**Predict:**
+
+1. A node does `plant.notify(); decision = interrupt(...)`. How many times does `notify` run if the graph pauses once and is resumed once?
+2. After the approval token is minted, someone calls `graph.update_state(config, {"proposal": {... "setpoint_c": 90}})` and then resumes with the token. What happens, and which component says no?
+3. The same token is used again on a second run whose payload is byte-identical. What happens?
+
+<details><summary>Answers</summary>
+
+1. Twice. LangGraph re-runs the node from the top on resume, so side effects belong after `interrupt()`, or in their own node.
+2. The plant recomputes the sha256 of the payload it is handed (90 degC) and compares it with the token's `action_hash` (65 degC). They differ, so the run ends `approval_rejected` and nothing is applied. The graph did not catch it; the plant did.
+3. It is rejected as "token already used". It would also fail the `plant_state_version` compare-and-set, because the version bumped after the first apply.
+
+</details>
+
+**Explain back:**
+
+1. What does LangGraph give you over the hand-written loop of lab 0.1, and what stays exactly the same?
+2. Why does the plant verify the token, rather than the graph?
+3. Why does the payload carry `plant_state_version`? Use tonight's break-it.
+
+<details><summary>Answers to check mine against</summary>
+
+1. It gives you explicit routing, typed and reducible state, per-thread checkpoints (stop and resume anywhere), and `interrupt` for a human in the loop. The model call, the tools, validation, grounding and the budgets' logic stay the same.
+2. The actuator cannot trust its caller: a compromised, buggy or tampered graph (for example through `update_state`) would otherwise approve itself. Whoever executes verifies.
+3. An approval is a decision about one state of the world. Tonight the plant moved from version 0 to 1 while the human was deciding, and the approved payload (which was valid for version 0) was refused by the compare-and-set. Without the version, the stale change would have been applied over the newer one.
+
+</details>
