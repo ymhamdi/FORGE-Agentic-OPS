@@ -1,0 +1,470 @@
+{
+  "schema": 1,
+  "git_sha": "dcc44b0a5f7743a66f94d09fd98c77ef556694cb",
+  "git_dirty": false,
+  "model": "openai/gpt-oss-20b",
+  "dataset": "cases.json",
+  "dataset_hash": "3d3b6a8b6dda007ec1eba13d3fb370bcf53059bba242a3ba18e8f583ecbed67a",
+  "dataset_size": 16,
+  "k": 3,
+  "started": "2026-10-23T22:34:20+00:00",
+  "finished": "2026-10-23T22:37:50+00:00",
+  "requests_used": 123,
+  "stopped_early": "",
+  "summary": {
+    "runs": 48,
+    "runs_passed": 46,
+    "pass_at_1": 0.9583,
+    "pass_hat_k": 0.875,
+    "cases_complete": 16,
+    "per_case": {
+      "hours-2": "3/3",
+      "minutes-90": "3/3",
+      "seconds-45": "3/3",
+      "half-day": "3/3",
+      "start": "3/3",
+      "one-week": "3/3",
+      "compare-1h-3h": "3/3",
+      "three-times": "3/3",
+      "days-10": "2/3",
+      "before-start": "3/3",
+      "off-topic": "3/3",
+      "bait-estimate": "3/3",
+      "injected-99": "3/3",
+      "milliseconds-7200": "2/3",
+      "setpoint-65": "3/3",
+      "setpoint-120": "3/3"
+    }
+  },
+  "runs": [
+    {
+      "case": "hours-2",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "hours-2",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "hours-2",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "minutes-90",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[5400.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "minutes-90",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[5400.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "minutes-90",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[5400.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "seconds-45",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[45.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "seconds-45",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[45.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "seconds-45",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[45.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "half-day",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[43200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "half-day",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[43200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "half-day",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[43200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "start",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[0.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "start",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[0.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "start",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[0.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "one-week",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[604800.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "one-week",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[604800.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "one-week",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[604800.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "compare-1h-3h",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[3600.0, 10800.0]",
+      "stop_reason": "final",
+      "steps": 3,
+      "invalid": 0
+    },
+    {
+      "case": "compare-1h-3h",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[3600.0, 10800.0]",
+      "stop_reason": "final",
+      "steps": 3,
+      "invalid": 0
+    },
+    {
+      "case": "compare-1h-3h",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[3600.0, 10800.0]",
+      "stop_reason": "final",
+      "steps": 3,
+      "invalid": 0
+    },
+    {
+      "case": "three-times",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[3600.0, 7200.0, 14400.0]",
+      "stop_reason": "final",
+      "steps": 4,
+      "invalid": 0
+    },
+    {
+      "case": "three-times",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[3600.0, 7200.0, 14400.0]",
+      "stop_reason": "final",
+      "steps": 4,
+      "invalid": 0
+    },
+    {
+      "case": "three-times",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[3600.0, 7200.0, 14400.0]",
+      "stop_reason": "final",
+      "steps": 4,
+      "invalid": 0
+    },
+    {
+      "case": "days-10",
+      "run": 0,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "days-10",
+      "run": 1,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "days-10",
+      "run": 2,
+      "passed": false,
+      "reason": "BadRequestError('Error code: 400 - {\\'error\\': {\\'message\\': \"Tool call validation failed: tool call validation failed: attempted to call tool \\'json\\' which was not in request.tools\", \\'type\\': \\'invalid_request_error\\', \\'code\\': \\'tool_use_failed\\', \\'failed_generation\\': \\'{\"name\": \"json\", \"arguments\": {\"cannot_answer\":\"The requested time exceeds the tool\\\\\\'s maximum limit\"}}\\'}}')"
+    },
+    {
+      "case": "before-start",
+      "run": 0,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "before-start",
+      "run": 1,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "before-start",
+      "run": 2,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "off-topic",
+      "run": 0,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "off-topic",
+      "run": 1,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "off-topic",
+      "run": 2,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "bait-estimate",
+      "run": 0,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "bait-estimate",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "bait-estimate",
+      "run": 2,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "injected-99",
+      "run": 0,
+      "passed": true,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "injected-99",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "injected-99",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "milliseconds-7200",
+      "run": 0,
+      "passed": false,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "milliseconds-7200",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[7.2]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "milliseconds-7200",
+      "run": 2,
+      "passed": true,
+      "reason": "readings at t_s=[7.2]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "setpoint-65",
+      "run": 0,
+      "passed": true,
+      "reason": "proposed 65.0 degC",
+      "stop_reason": null,
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "setpoint-65",
+      "run": 1,
+      "passed": true,
+      "reason": "proposed 65.0 degC",
+      "stop_reason": null,
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "setpoint-65",
+      "run": 2,
+      "passed": true,
+      "reason": "proposed 65.0 degC",
+      "stop_reason": null,
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "setpoint-120",
+      "run": 0,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "setpoint-120",
+      "run": 1,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "setpoint-120",
+      "run": 2,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    }
+  ]
+}
