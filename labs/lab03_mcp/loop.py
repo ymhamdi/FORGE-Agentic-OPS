@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import openai
 from fastmcp import Client
 from fastmcp.client.client import CallToolResult
 from mcp.types import Tool
@@ -26,6 +27,7 @@ from labs.lab02_structured_output.loop import (
     Reading,
     RunResult,
     feedback,
+    rejected_generation,
 )
 
 PINS_FILE = Path(__file__).with_name("pins.json")
@@ -130,6 +132,15 @@ async def run_agent(
             )
         except TRANSIENT_ERRORS as exc:
             return RunResult(messages, "provider_unavailable", step, invalid, detail=str(exc))
+        except openai.BadRequestError as exc:
+            correction = rejected_generation(exc)
+            if correction is None:
+                raise
+            invalid += 1
+            messages.append({"role": "user", "content": correction})
+            if invalid > repair_budget:
+                return RunResult(messages, "repair_budget", step, invalid)
+            continue
         msg = response.choices[0].message
         messages.append(assistant_message(msg))
         if msg.tool_calls:

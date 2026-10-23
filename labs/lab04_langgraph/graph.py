@@ -17,6 +17,7 @@ import json
 import operator
 from typing import Annotated, Any, TypedDict
 
+import openai
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -123,7 +124,24 @@ def build_graph(
                 span.record_exception(exc)
                 span.set_status(Status(StatusCode.ERROR, type(exc).__name__))
                 return {"steps": 1, "stop_reason": "provider_unavailable", "detail": str(exc)}
-            _record_response(span, response)
+            except openai.BadRequestError as exc:
+                correction = lab02.rejected_generation(exc)
+                if correction is None:
+                    raise
+                span.set_attribute("error.type", "tool_use_failed")
+                span.set_status(Status(StatusCode.ERROR, "generation rejected by the provider"))
+                rejected = True
+            else:
+                rejected = False
+                _record_response(span, response)
+        if rejected:  # the reply never arrived: repair with a user turn (ADR 0013)
+            _repair_span(tracer, state, 1, "rejected_generation")
+            return {
+                "messages": [{"role": "user", "content": correction}],
+                "steps": 1,
+                "invalid": 1,
+                "stop_reason": _over_budget(state, 1),
+            }
         return {"messages": [assistant_message(response.choices[0].message)], "steps": 1}
 
     def run_tools(state: AgentState) -> dict[str, Any]:
@@ -216,7 +234,10 @@ def build_graph(
     def after_model(state: AgentState) -> str:
         if state["stop_reason"]:
             return END
-        return "tools" if state["messages"][-1].get("tool_calls") else "check_answer"
+        last = state["messages"][-1]
+        if last["role"] != "assistant":  # a correction for a rejected generation: ask again
+            return "model"
+        return "tools" if last.get("tool_calls") else "check_answer"
 
     def after_tools(state: AgentState) -> str:
         if state["stop_reason"]:
@@ -229,7 +250,7 @@ def build_graph(
     builder.add_node("check_answer", check_answer)
     builder.add_node("approval", request_approval)
     builder.add_edge(START, "model")
-    builder.add_conditional_edges("model", after_model, ["tools", "check_answer", END])
+    builder.add_conditional_edges("model", after_model, ["tools", "check_answer", "model", END])
     builder.add_conditional_edges("tools", after_tools, ["model", "approval", END])
     builder.add_conditional_edges(
         "check_answer", lambda s: END if s["stop_reason"] else "model", ["model", END]

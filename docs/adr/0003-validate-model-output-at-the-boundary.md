@@ -1,6 +1,6 @@
 # 0003. Validate model output at the boundary and repair it within a budget
 
-- Status: accepted; the final-answer shape is amended by [ADR 0005](0005-final-answer-readings-or-refusal.md)
+- Status: accepted; the final-answer shape is amended by [ADR 0005](0005-final-answer-readings-or-refusal.md), the error classification by [ADR 0013](0013-provider-rejected-generation-is-repairable.md)
 - Date: 2026-10-23
 
 ## Context

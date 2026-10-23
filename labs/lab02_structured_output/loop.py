@@ -106,7 +106,8 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 # Still failing after the SDK's own retries (429 honoring Retry-After, 5xx, timeouts). Any other
-# API error (400, 401, 404) is a bug or bad config, which retrying or repairing can't fix.
+# API error (400, 401, 404) is a bug or bad config, which retrying or repairing can't fix, with
+# one exception: a generation the provider itself rejected (rejected_generation, ADR 0013).
 TRANSIENT_ERRORS = (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError)
 
 StopReason = Literal["final", "max_steps", "repair_budget", "provider_unavailable"]
@@ -136,6 +137,24 @@ def feedback(exc: ValidationError) -> list[dict[str, Any]]:
         }
         for e in exc.errors(include_url=False)
     ]
+
+
+def rejected_generation(exc: openai.APIStatusError) -> str | None:
+    """Feedback for a reply that the provider's own tool-call check rejected; None otherwise.
+
+    Groq answers 400 tool_use_failed when the model generates a call to a tool the request does
+    not offer (live eval 2026-10-23: a tool named "json"). That is the model's mistake, so it is
+    repaired like any invalid output. Every other 400 is still our bug.
+    """
+    if not isinstance(exc, openai.BadRequestError) or exc.code != "tool_use_failed":
+        return None
+    body = exc.body if isinstance(exc.body, dict) else {}
+    rejected = {
+        "error": "your last reply was rejected before it reached us",
+        "reason": str(body.get("message", ""))[:300],
+        "your_reply": str(body.get("failed_generation", ""))[:300],
+    }
+    return _dump(rejected)
 
 
 def call_tool(name: str, arguments: str, results: dict[float, float]) -> tuple[str, bool]:
@@ -169,6 +188,15 @@ def run_agent(
             response = client.chat.completions.create(model=model, messages=messages, tools=TOOLS)
         except TRANSIENT_ERRORS as exc:
             return RunResult(messages, "provider_unavailable", step, invalid, detail=str(exc))
+        except openai.BadRequestError as exc:
+            correction = rejected_generation(exc)
+            if correction is None:
+                raise
+            invalid += 1  # the model's reply never arrived, so the correction is a user turn
+            messages.append({"role": "user", "content": correction})
+            if invalid > repair_budget:
+                return RunResult(messages, "repair_budget", step, invalid)
+            continue
         msg = response.choices[0].message
         messages.append(assistant_message(msg))
         if msg.tool_calls:
