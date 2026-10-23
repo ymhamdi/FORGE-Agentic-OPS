@@ -12,6 +12,7 @@ from labs.lab02_structured_output.loop import (
     SYSTEM_PROMPT,
     TOOLS,
     FinalAnswer,
+    Reading,
     TankTemperatureArgs,
     call_tool,
     run_agent,
@@ -22,7 +23,7 @@ T_2H = tank_temperature(7200)
 
 
 def answer(t_s: float, temperature_c: float) -> str:
-    return json.dumps({"t_s": t_s, "temperature_c": temperature_c})
+    return json.dumps({"readings": [{"t_s": t_s, "temperature_c": temperature_c}]})
 
 
 def api_error(cls: type[openai.APIStatusError], status: int) -> openai.APIStatusError:
@@ -39,7 +40,44 @@ def test_tool_schema_is_generated_from_the_args_model() -> None:
 
 
 def test_system_prompt_names_every_final_answer_field() -> None:
-    assert all(f'"{name}"' in SYSTEM_PROMPT for name in FinalAnswer.model_fields)
+    fields = [*FinalAnswer.model_fields, *Reading.model_fields]
+    assert all(f'"{name}"' in SYSTEM_PROMPT for name in fields)
+
+
+def validate(raw: str, results: dict[float, float]) -> FinalAnswer:
+    return FinalAnswer.model_validate_json(raw, context={"results": results})
+
+
+def test_several_readings_are_each_grounded() -> None:
+    results = {3600.0: tank_temperature(3600), 10800.0: tank_temperature(10800)}
+    both = [{"t_s": t, "temperature_c": round(c, 2)} for t, c in results.items()]
+    assert len(validate(json.dumps({"readings": both}), results).readings or []) == 2
+
+    one_made_up = [both[0], {"t_s": 10800, "temperature_c": 65.0}]
+    with pytest.raises(ValueError, match="but the tool returned"):
+        validate(json.dumps({"readings": one_made_up}), results)
+
+
+@pytest.mark.parametrize(
+    ("raw", "error"),
+    [
+        ('{"cannot_answer": "the time asked about is beyond the tool range"}', None),
+        ('{"cannot_answer": "it would be about 20 degC"}', "without numbers"),
+        ('{"cannot_answer": "past 604800 s it is at ambient"}', "without numbers"),
+        # Known gap (ADR 0005): a number spelled out in words passes the digit check.
+        ('{"cannot_answer": "it would be about twenty degC"}', None),
+        ("{}", "exactly one of"),
+        ('{"readings": [], "cannot_answer": "no"}', "at least 1 item"),
+        ('{"readings": [{"t_s": 0, "temperature_c": 85.0}], "cannot_answer": "x"}', "exactly one"),
+    ],
+)
+def test_refusal_contract(raw: str, error: str | None) -> None:
+    results = {0.0: tank_temperature(0)}
+    if error is None:
+        assert validate(raw, results).readings is None
+    else:
+        with pytest.raises(ValueError, match=error):
+            validate(raw, results)
 
 
 @pytest.mark.parametrize(
@@ -77,7 +115,8 @@ def test_bad_call_is_repaired_then_answered() -> None:
 
     assert result.stop_reason == "final"
     assert (result.steps, result.invalid) == (3, 1)
-    assert result.answer == FinalAnswer.model_construct(t_s=7200, temperature_c=round(T_2H, 1))
+    assert result.answer is not None
+    assert result.answer.readings == [Reading(t_s=7200, temperature_c=round(T_2H, 1))]
     first_result = json.loads(client.calls[1]["messages"][-1]["content"])
     assert [d["at"] for d in first_result["details"]] == ["hours", "t_s"]
 

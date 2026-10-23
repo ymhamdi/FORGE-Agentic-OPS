@@ -4,7 +4,8 @@ Three changes from lab 0.1:
 - Tool arguments are a Pydantic model, and the JSON Schema the model sees is generated from it.
 - An invalid tool call or final answer goes back to the model as an error it can repair, until
   a repair budget runs out.
-- The final answer is JSON, and its temperature must match a tool result from this run.
+- The final answer is JSON: readings whose temperatures each match a tool result from this run,
+  or an explicit refusal with no numbers in it (ADR 0005).
 """
 
 import json
@@ -39,31 +40,55 @@ class TankTemperatureArgs(BaseModel):
     )
 
 
-class FinalAnswer(BaseModel):
-    """The only final reply accepted. Validate with context={"results": {t_s: degC}} of the run."""
+class Reading(BaseModel):
+    """One tank temperature, as the tool returned it."""
 
     model_config = BOUNDARY
 
-    t_s: float = Field(description="The elapsed time asked about, in seconds.")
+    t_s: float = Field(description="An elapsed time asked about, in seconds.")
     temperature_c: float = Field(description="Tank temperature in degC, from the tool result.")
 
+
+class FinalAnswer(BaseModel):
+    """The only final reply accepted: readings, or a refusal.
+
+    Validate with context={"results": {t_s: degC}}, the tool results of this run.
+    """
+
+    model_config = BOUNDARY
+
+    readings: list[Reading] | None = Field(default=None, min_length=1)
+    # Live run 2026-10-23: with no way to refuse, the model swapped "10 days" for the one-week
+    # maximum and answered a question nobody asked.
+    cannot_answer: str | None = Field(default=None, min_length=1, max_length=300)
+
     @model_validator(mode="after")
-    def grounded_in_a_tool_result(self, info: ValidationInfo) -> Self:
+    def one_kind_and_grounded(self, info: ValidationInfo) -> Self:
+        if (self.readings is None) == (self.cannot_answer is None):
+            raise ValueError('reply with exactly one of "readings" or "cannot_answer"')
+        # A refusal carries no numbers, or it becomes a way to report one no tool produced.
+        if self.cannot_answer and any(ch.isdigit() for ch in self.cannot_answer):
+            raise ValueError("cannot_answer must say why in words, without numbers")
         # A schema can only say "a number". This check says "a number the tool returned".
         results: dict[float, float] = (info.context or {}).get("results", {})
-        if self.t_s not in results:
-            raise ValueError(f"no successful tank_temperature call with t_s={self.t_s} this run")
-        if abs(self.temperature_c - results[self.t_s]) > ROUNDING_TOL_C:
-            raise ValueError(
-                f"temperature_c={self.temperature_c} but the tool returned {results[self.t_s]}"
-            )
+        for r in self.readings or []:
+            if r.t_s not in results:
+                raise ValueError(f"no successful tank_temperature call with t_s={r.t_s} this run")
+            if abs(r.temperature_c - results[r.t_s]) > ROUNDING_TOL_C:
+                raise ValueError(
+                    f"temperature_c={r.temperature_c} at t_s={r.t_s}, "
+                    f"but the tool returned {results[r.t_s]}"
+                )
         return self
 
 
 SYSTEM_PROMPT = (
-    "You answer questions about a hot-water storage tank. Never estimate a temperature "
-    "yourself: call the tank_temperature tool. When you have the number, reply with only a JSON "
-    'object {"t_s": <seconds asked about>, "temperature_c": <the tool result>} and no other text.'
+    "You answer questions about a hot-water storage tank. Never estimate or compute a "
+    "temperature yourself: call the tank_temperature tool once per time asked about. Then reply "
+    'with only a JSON object {"readings": [{"t_s": <seconds>, "temperature_c": <the tool '
+    "result>}, ...]} and no other text. If the tool can't answer the question as asked, reply "
+    '{"cannot_answer": "<why, in words, without numbers>"} instead. Never change the time asked '
+    "about to fit the tool."
 )
 
 TOOLS: list[dict[str, Any]] = [
