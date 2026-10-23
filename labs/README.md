@@ -6,7 +6,7 @@ Small, throwaway labs that build the agent concepts FORGE depends on, one at a t
 |-----|-------|----------------|--------|
 | [0.1](lab01_agent_loop/) | Raw agent loop | Provider SDK only, one toy tool (`tank_temperature(t)` from a lumped thermal model), tool-call → tool-result loop, stop conditions, max-steps guard | done; run live on gpt-oss-20b 2026-10-23 (explain-back pending) |
 | [0.2](lab02_structured_output/) | Structured output | Pydantic models for tool arguments and the final answer, repair loop on validation errors, repair and step budgets, clean stop on rate limits ([ADR 0003](../docs/adr/0003-validate-model-output-at-the-boundary.md)) | done; run live 2026-10-23, contract amended by ADR 0005 (explain-back pending) |
-| 0.3 | MCP | Same tool as a FastMCP server over HTTP; the loop becomes an MCP client | not started |
+| [0.3](lab03_mcp/) | MCP | Same tool as a FastMCP server (stdio and Streamable HTTP); the loop becomes an MCP client; tool pinning by hash | done 2026-10-23, run live (explain-back pending) |
 | 0.4 | LangGraph | Same agent with typed state, two nodes, a conditional edge, a checkpointer and an `interrupt` for approval | not started |
 | 0.5 | Tracing | 0.4's traces sent to Arize Phoenix through OpenTelemetry | not started |
 | 0.6 | Tiny eval | Ten questions with known answers, pass rate over 5 runs (pass^k) | not started |
