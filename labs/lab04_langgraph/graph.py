@@ -8,6 +8,9 @@
 Nodes only return state updates; routers only read state. A node that runs out of a budget
 sets stop_reason, and every router sends a set stop_reason to END. Budgets and counters live in
 the state, so a checkpointed run resumes with the same budget it had.
+
+Spans (lab 0.5, ADR 0011) use only the OpenTelemetry API: without an SDK provider they are
+no-ops. Prompts and completions are not recorded, only their metadata.
 """
 
 import json
@@ -19,6 +22,10 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
 from openai import OpenAI
+from openai.types.chat import ChatCompletion
+from opentelemetry import trace
+from opentelemetry.semconv._incubating.attributes import gen_ai_attributes as gen_ai
+from opentelemetry.trace import SpanKind, Status, StatusCode, Tracer
 from pydantic import BaseModel, Field, ValidationError
 
 from labs.canonical import sha256_hex
@@ -91,16 +98,32 @@ def build_graph(
     model: str,
     plant: SimulatedPlant,
     checkpointer: BaseCheckpointSaver | None = None,
+    tracer: Tracer | None = None,
+    provider: str = "openai",
 ) -> CompiledStateGraph:
+    tracer = tracer or trace.get_tracer(__name__)
+
     def call_model(state: AgentState) -> dict[str, Any]:
         if state["steps"] >= state["max_steps"]:  # checked before the expensive call
             return {"stop_reason": "max_steps"}
-        try:
-            response = llm.chat.completions.create(
-                model=model, messages=state["messages"], tools=TOOLS
+        with tracer.start_as_current_span(f"chat {model}", kind=SpanKind.CLIENT) as span:
+            span.set_attributes(
+                {
+                    gen_ai.GEN_AI_OPERATION_NAME: "chat",
+                    gen_ai.GEN_AI_PROVIDER_NAME: provider,
+                    gen_ai.GEN_AI_REQUEST_MODEL: model,
+                    "forge.step": state["steps"] + 1,
+                }
             )
-        except lab02.TRANSIENT_ERRORS as exc:
-            return {"steps": 1, "stop_reason": "provider_unavailable", "detail": str(exc)}
+            try:
+                response = llm.chat.completions.create(
+                    model=model, messages=state["messages"], tools=TOOLS
+                )
+            except lab02.TRANSIENT_ERRORS as exc:
+                span.record_exception(exc)
+                span.set_status(Status(StatusCode.ERROR, type(exc).__name__))
+                return {"steps": 1, "stop_reason": "provider_unavailable", "detail": str(exc)}
+            _record_response(span, response)
         return {"messages": [assistant_message(response.choices[0].message)], "steps": 1}
 
     def run_tools(state: AgentState) -> dict[str, Any]:
@@ -108,13 +131,30 @@ def build_graph(
         messages, invalid, proposal = [], 0, state["proposal"]
         for tc in state["messages"][-1]["tool_calls"]:
             name, arguments = tc["function"]["name"], tc["function"]["arguments"]
-            if name == "propose_setpoint":
-                content, ok, proposal = _propose(arguments, proposal, plant.version)
-            else:
-                content, ok = lab02.call_tool(name, arguments, found)
+            with tracer.start_as_current_span(f"execute_tool {name}") as span:
+                span.set_attributes(
+                    {
+                        gen_ai.GEN_AI_OPERATION_NAME: "execute_tool",
+                        gen_ai.GEN_AI_TOOL_NAME: name,
+                        gen_ai.GEN_AI_TOOL_CALL_ID: tc["id"],
+                        gen_ai.GEN_AI_TOOL_TYPE: "function",
+                        "forge.tool.arguments": arguments[:200],
+                    }
+                )
+                if name == "propose_setpoint":
+                    content, ok, proposal = _propose(arguments, proposal, plant.version)
+                else:
+                    content, ok = lab02.call_tool(name, arguments, found)
+                # Argument validation happens inside the tool call; its verdict lands here.
+                span.set_attribute("forge.valid", ok)
+                if not ok:
+                    span.set_attribute("error.type", "invalid_tool_call")
+                    span.set_status(Status(StatusCode.ERROR, "invalid tool call"))
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": content})
             if not ok:
                 invalid += 1
+        if invalid:
+            _repair_span(tracer, state, invalid, "tool_arguments")
         return {
             "messages": messages,
             "results": [{"t_s": t, "temperature_c": c} for t, c in found.items()],
@@ -125,15 +165,28 @@ def build_graph(
 
     def check_answer(state: AgentState) -> dict[str, Any]:
         results = {r["t_s"]: r["temperature_c"] for r in state["results"]}
-        try:
-            answer = lab02.FinalAnswer.model_validate_json(
-                state["messages"][-1]["content"] or "", context={"results": results}
-            )
-        except ValidationError as exc:
-            rejected = {"error": "final answer rejected", "details": lab02.feedback(exc)}
-            correction = {"role": "user", "content": json.dumps(rejected, default=str)}
-            return {"messages": [correction], "invalid": 1, "stop_reason": _over_budget(state, 1)}
-        return {"answer": answer.model_dump(), "stop_reason": "final"}
+        with tracer.start_as_current_span("validate final_answer") as span:
+            span.set_attribute("forge.results_available", len(results))
+            try:
+                answer = lab02.FinalAnswer.model_validate_json(
+                    state["messages"][-1]["content"] or "", context={"results": results}
+                )
+            except ValidationError as exc:
+                span.set_attributes(
+                    {
+                        "forge.valid": False,
+                        "forge.validation.errors": [e["msg"][:200] for e in exc.errors()],
+                        "error.type": "invalid_final_answer",
+                    }
+                )
+                span.set_status(Status(StatusCode.ERROR, "final answer rejected"))
+                rejected = {"error": "final answer rejected", "details": lab02.feedback(exc)}
+            else:
+                span.set_attribute("forge.valid", True)
+                return {"answer": answer.model_dump(), "stop_reason": "final"}
+        _repair_span(tracer, state, 1, "final_answer")
+        correction = {"role": "user", "content": json.dumps(rejected, default=str)}
+        return {"messages": [correction], "invalid": 1, "stop_reason": _over_budget(state, 1)}
 
     def request_approval(state: AgentState) -> dict[str, Any]:
         # On resume LangGraph re-runs this node from the top, so nothing before interrupt()
@@ -141,13 +194,24 @@ def build_graph(
         proposal = state["proposal"]
         decision = interrupt({"payload": proposal, "action_hash": sha256_hex(proposal)})
         token = decision.get("token") if isinstance(decision, dict) else None
-        if token is None:
-            return {"stop_reason": "approval_rejected", "detail": "rejected by the human"}
-        try:
-            plant.apply(proposal, ApprovalToken(**token))
-        except (ApprovalError, TypeError) as exc:
-            return {"stop_reason": "approval_rejected", "detail": str(exc)}
-        return {"stop_reason": "applied"}
+        # Traced only after the resume: interrupt() raises to pause, which is not an error.
+        with tracer.start_as_current_span("approval") as span:
+            span.set_attribute("forge.approval.action_hash", sha256_hex(proposal))
+            if token is None:
+                outcome = {"stop_reason": "approval_rejected", "detail": "rejected by the human"}
+            else:
+                try:
+                    plant.apply(proposal, ApprovalToken(**token))
+                    outcome = {"stop_reason": "applied", "detail": ""}
+                except (ApprovalError, TypeError) as exc:
+                    outcome = {"stop_reason": "approval_rejected", "detail": str(exc)}
+            span.set_attributes(
+                {
+                    "forge.approval.outcome": outcome["stop_reason"],
+                    "forge.detail": outcome["detail"],
+                }
+            )
+        return outcome
 
     def after_model(state: AgentState) -> str:
         if state["stop_reason"]:
@@ -172,6 +236,37 @@ def build_graph(
     )
     builder.add_edge("approval", END)
     return builder.compile(checkpointer=checkpointer)
+
+
+def _record_response(span: trace.Span, response: ChatCompletion) -> None:
+    span.set_attributes(
+        {
+            gen_ai.GEN_AI_RESPONSE_MODEL: response.model,
+            gen_ai.GEN_AI_RESPONSE_ID: response.id,
+            gen_ai.GEN_AI_RESPONSE_FINISH_REASONS: [c.finish_reason for c in response.choices],
+        }
+    )
+    if response.usage:
+        span.set_attributes(
+            {
+                gen_ai.GEN_AI_USAGE_INPUT_TOKENS: response.usage.prompt_tokens,
+                gen_ai.GEN_AI_USAGE_OUTPUT_TOKENS: response.usage.completion_tokens,
+            }
+        )
+
+
+def _repair_span(tracer: Tracer, state: AgentState, new_invalid: int, reason: str) -> None:
+    """One span per repair attempt: an invalid output is going back to the model."""
+    used = state["invalid"] + new_invalid
+    with tracer.start_as_current_span("repair") as span:
+        span.set_attributes(
+            {
+                "forge.repair.reason": reason,
+                "forge.repair.invalid_so_far": used,
+                "forge.repair.budget": state["repair_budget"],
+                "forge.repair.exhausted": used > state["repair_budget"],
+            }
+        )
 
 
 def _propose(
