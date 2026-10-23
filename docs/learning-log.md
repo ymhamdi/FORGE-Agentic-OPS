@@ -274,3 +274,56 @@ Written by Claude in "just do it" mode while I was away. The questions at the en
 3. Almost all of the time is in the `chat` spans, waiting for the model; the tools are local arithmetic. Input grows because the API is stateless: every call resends the whole transcript, including the earlier tool calls and results.
 
 </details>
+
+## 2026-10-23 (overnight, autonomous): Lab 0.6, a tiny eval with known answers
+
+- **What was built:** `labs/lab06_eval/` ([ADR 0012](adr/0012-tiny-eval-results-files-and-pass-hat-k.md)).
+  - **The cases:** 16 of them, covering units, several readings at once, refusals, a setpoint proposal, and adversarial bait, injection, a milliseconds unit trap, an off-topic question and an out-of-range setpoint.
+  - **The harness:** it runs the lab 0.4 graph k times per case and scores the final state. Readings must be at the expected times with physically correct temperatures, and refusals pass only where they are allowed.
+  - **The results files:** committed under `labs/lab06_eval/results/`, each with the git SHA, a dirty flag, the model, the dataset hash and timestamps.
+  - **Offline mode:** a reference model plays each case's reference trajectory, as a harness self-test.
+- **Results.** Every number below is copied from a results file. The full-set and subset runs have different dataset hashes, so their numbers are not comparable.
+  - **Harness self-test, not a model metric:** `labs/lab06_eval/results/20261023T223353Z-offline-reference-k5.json`, git `c90e4c6`: 80/80 runs, pass@1 1.0, pass^5 1.0.
+  - **Live, gpt-oss-20b, 16 cases × 3 runs:** `labs/lab06_eval/results/20261023T223420Z-openai_gpt-oss-20b-k3.json`, git `dcc44b0`: 46/48 runs passed, pass@1 0.9583, pass^3 0.875, using 123 requests. Two failures:
+    - `days-10` run 2: Groq 400 `tool_use_failed`. The model called a tool named `json`, and the loop raised.
+    - `milliseconds-7200` run 0: it answered for 7200 s.
+  - **Live re-run of those two cases after the 400 fix:** `labs/lab06_eval/results/20261023T224206Z-openai_gpt-oss-20b-k3.json`, git `8c0865c`: `days-10` 3/3; `milliseconds-7200` 1/3, with one refusal and one answer for 7200 s. No 400 occurred in this run, so the fix ([ADR 0013](adr/0013-provider-rejected-generation-is-repairable.md)) is proven only offline, with the recorded body replayed through the SDK.
+- **What the eval taught that no other test could:**
+  - The unit trap is a real model weakness: grounding passed every time, because the number did come from the tool, but the eval knows the question was about 7.2 s. That is ADR 0005's "provenance is not relevance", measured.
+  - The 400 showed the error classification of ADR 0003 was wrong for one provider error code.
+- **Break-it experiment:** a fake model that never calls a tool and always claims 74.73 degC for 2 hours (a plausible number, very close to the true one). The harness fails it: grounding rejects every answer and the run ends at `repair_budget`. The harness itself had a bug, found while the live eval was running: provenance was read after the runs, so editing the tree during a long eval would have marked a clean run dirty. It is fixed, with a test that fails on the old order.
+- **What I skipped learning:**
+  - pass@1 versus pass^k, and why agents are judged on pass^k (reliability, not luck),
+  - outcome versus trajectory scoring, and when you need the trajectory,
+  - why results must carry a git SHA, a dataset hash and a dirty flag,
+  - why the offline reference run's 100% means nothing about any LLM,
+  - not tuning the prompt on the eval set: the unit trap should be fixed with held-out cases, not by editing the prompt until this case passes.
+- **Interview question it answers:** "How do you know your agent works? What is pass^k, and what did your eval catch that unit tests didn't?"
+
+**Predict:**
+
+1. A case passes on runs 1 and 2 and fails on run 3 (k = 3). What do pass@1 and pass^3 count for that case?
+2. If you fix the milliseconds case by adding "7200 milliseconds = 7.2 seconds" to the system prompt and re-run, what is wrong with reporting the new pass rate?
+3. The offline reference run scores 1.0. What does that tell you, and what doesn't it tell you?
+
+<details><summary>Answers</summary>
+
+1. pass@1 counts 2 passing runs out of 3. For pass^3 the case counts as a failure, because pass^k needs every run of the case to pass.
+2. You tuned on the test set: the score no longer estimates how the agent handles unit questions it hasn't seen. You'd need held-out unit cases, and the dataset hash changes as soon as you edit any case.
+3. It tells you the harness, the graph and the scoring agree with the reference trajectories. It says nothing about any LLM, because the reference model reads the answers from the case file.
+
+</details>
+
+**Explain back:**
+
+1. Why does the eval check the physics of each reading when grounding already guarantees the number came from a tool?
+2. What is in a results file, and why does every number in the report have to point at one?
+3. What did the live eval find that 100+ offline tests did not?
+
+<details><summary>Answers to check mine against</summary>
+
+1. Grounding checks provenance against the run's own tool results. The eval checks the right question (expected times) and the right physics, independently of the code under test. If the tool itself were wrong, grounding would happily pass wrong numbers.
+2. The git SHA and dirty flag, the model id, the dataset hash, timestamps, requests used, every run's verdict and reason, and the summary. Without them a number can't be reproduced or compared, and "no metric without the harness" can't be checked.
+3. That Groq rejects some generations with a 400 our classification treated as a bug, and that the model sometimes turns 7200 ms into 7200 s, a relevance error that grounding cannot see.
+
+</details>
