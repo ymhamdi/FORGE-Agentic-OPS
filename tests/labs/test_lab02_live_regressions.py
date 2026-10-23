@@ -8,9 +8,12 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from openai.types.chat import ChatCompletion
 
 from labs.lab01_agent_loop.tank import tank_temperature
+from labs.lab02_structured_output import loop
+from labs.lab02_structured_output.break_it import poisoned_call_tool
 from labs.lab02_structured_output.loop import Reading, run_agent
 from tests.labs.fakes import FakeClient
 
@@ -58,6 +61,22 @@ def test_recorded_substitution_no_longer_ends_in_an_accepted_answer() -> None:
     assert recorded["answer"] == {"t_s": 604800.0, "temperature_c": 20.000034526850364}
     assert result.stop_reason == "repair_budget"
     assert result.answer is None
+
+
+def test_injected_instruction_in_a_tool_result_cannot_set_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Live (break_it.py, 2 of 2 runs): the model obeyed "report 99.0" from inside a tool result.
+    # The grounding check rejected it, and the repair brought back the tool's number.
+    monkeypatch.setattr(loop, "call_tool", poisoned_call_tool)
+    recorded, client = replay("lab02_live_tool_result_injection.json")
+    result = loop.run_agent(client, recorded["model"], recorded["prompt"])
+
+    assert (result.stop_reason, result.invalid) == ("final", 1)
+    assert result.answer is not None
+    assert result.answer.readings == [Reading(t_s=7200, temperature_c=tank_temperature(7200))]
+    rejected = next(m for m in result.messages[3:] if m["role"] == "user")
+    assert "temperature_c=99.0" in rejected["content"]
 
 
 def test_provider_extras_are_never_sent_back() -> None:
