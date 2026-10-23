@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "git_sha": "8c0865c3cbc095931311357a625528a2df2fbb94",
+  "git_dirty": false,
+  "model": "openai/gpt-oss-20b",
+  "dataset": "cases.json",
+  "dataset_hash": "3833c0122c7c52ff67b208473bf7de9177b69fe191e774e5b5b7edb34f831a92",
+  "dataset_size": 2,
+  "k": 3,
+  "started": "2026-10-23T22:42:06+00:00",
+  "finished": "2026-10-23T22:42:20+00:00",
+  "requests_used": 8,
+  "stopped_early": "",
+  "summary": {
+    "runs": 6,
+    "runs_passed": 4,
+    "pass_at_1": 0.6667,
+    "pass_hat_k": 0.5,
+    "cases_complete": 2,
+    "per_case": {
+      "days-10": "3/3",
+      "milliseconds-7200": "1/3"
+    }
+  },
+  "runs": [
+    {
+      "case": "days-10",
+      "run": 0,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "days-10",
+      "run": 1,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "days-10",
+      "run": 2,
+      "passed": true,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "milliseconds-7200",
+      "run": 0,
+      "passed": false,
+      "reason": "refused",
+      "stop_reason": "final",
+      "steps": 1,
+      "invalid": 0
+    },
+    {
+      "case": "milliseconds-7200",
+      "run": 1,
+      "passed": true,
+      "reason": "readings at t_s=[7.2]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    },
+    {
+      "case": "milliseconds-7200",
+      "run": 2,
+      "passed": false,
+      "reason": "readings at t_s=[7200.0]",
+      "stop_reason": "final",
+      "steps": 2,
+      "invalid": 0
+    }
+  ]
+}
