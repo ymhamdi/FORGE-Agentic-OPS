@@ -37,3 +37,27 @@ Entry format:
 - What I skipped learning: I said "just do it" for both `TODO(human)` blocks, so I didn't write:
   - the `TOOLS` JSON Schema: why the name and argument names must match the Python signature, and why units, `minimum` and `additionalProperties: false` go in the schema,
   - the loop body: where the step counter goes, why the assistant message is appended before the tool results, why every tool call gets exactly one result, and where the `max_steps` return sits.
+
+## 2026-10-23: Lab 0.1 closed without the last protocol steps
+
+- Concept: as in the 2026-10-19 entry.
+- My explanation (my own words): skipped. I said "start building, I'm in a hurry".
+- Interview question it answers: as in the 2026-10-19 entry.
+- What I skipped learning:
+  - the live run against Groq: no `.env` on the new laptop yet, so I never saw a real transcript with the `assistant(tool_calls)` → `tool(tool_call_id)` pairing I got wrong in Predict,
+  - the break-it step: what the API does with an unanswered `tool_call_id`, and how a model behaves when it never stops,
+  - the explain-back, and rewriting the loop body from memory. The Phase 0 gate still needs "draw the agent loop from memory".
+
+## 2026-10-23: Lab 0.2, structured output and a repair loop (built, not run live)
+
+- Concept: treat everything the model sends as untrusted input and validate it at the boundary with strict Pydantic models: tool arguments, and a JSON final answer. The tool schema is generated from the arguments model, so it can't drift. A validation error goes back to the model as data (field, error, what it sent) so it can repair its output. A repair budget, separate from `max_steps`, stops a model that keeps failing. The final answer's temperature must match a tool result from the same run, checked by a validator that gets the run's results as validation context. Rate limits and 5xx are retried by the SDK; the loop only stops cleanly when they outlive those retries. Other API errors raise. See ADR 0003.
+- My explanation (my own words): skipped ("just do it").
+- Interview question it answers: "The model returned bad tool arguments, or made up a number. How does your system notice, recover, and know when to give up?"
+- What I skipped learning:
+  - writing the `TODO(human)` parts myself: the arguments model and its bounds, the repair loop body, and the retry classification (which errors to repair, stop on, or raise),
+  - why `strict=True`: lax mode would turn `"7200"` into 7200.0 and `true` into 1.0 without telling anyone,
+  - why a rejected tool call is answered as a `tool` message, but a rejected final answer as a `user` message,
+  - why the repair budget is checked only after every tool call has its result,
+  - why the SDK's retries and the loop's budgets sit in different layers, and what happens if both retry,
+  - the live run and the break-it step (no API key yet). The failures were replayed only with the scripted fake client in `tests/labs/test_lab02_structured_output.py`.
+- Open questions: does gpt-oss on Groq return bare JSON when told to, or wrap it in code fences (which counts as invalid here)? How often does it need a repair?
