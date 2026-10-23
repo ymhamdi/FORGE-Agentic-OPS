@@ -15,7 +15,7 @@ Resume from this file after a context reset. Branch: `overnight/2026-10-23`, sta
 
 | Used | Left | Last update |
 |------|------|-------------|
-| 205 | 95 | 23:44, after item E (live eval 123 + subset re-run 8) |
+| 209 | 91 | 23:45, after the final live demos |
 
 ## Queue
 
@@ -26,11 +26,11 @@ Resume from this file after a context reset. Branch: `overnight/2026-10-23`, sta
 | C. Lab 0.4: LangGraph (+ approval interrupt stretch) | done, stretch included | c4df7e0, 4596052, a40d379 | live question + live approved setpoint; stale-state break-it refused by compare-and-set |
 | D. Lab 0.5: tracing | done | 6f51180, 77eee7b, fffff08 | live trace kept as fixture; collector-down break-it fails open; Windows CRLF bug in JSONL exporter found and fixed |
 | E. Lab 0.6: small eval | done | c90e4c6, dcc44b0, 8c83432, e7ee135, 9bbd57d, 8c0865c, e95b4bb | live k=3: 46/48 (results file at dcc44b0); found Groq 400 tool_use_failed (fixed, ADR 0013) and a unit slip (model weakness, reported) |
-| Final report | in progress | | |
+| Final report | done | this commit | [docs/reports/overnight-2026-10-23.md](reports/overnight-2026-10-23.md) |
 
 ## Next action
 
-Harden docs (labs README run commands), then final verification run (tests, lint, offline eval, one live demo) and the final report in docs/reports/overnight-2026-10-23.md.
+None tonight. Morning: rotate the Groq key, then follow section 10 of the report.
 
 ## Decisions to review (autonomous)
 
