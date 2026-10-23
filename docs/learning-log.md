@@ -226,3 +226,51 @@ Written by Claude in "just do it" mode while I was away. The questions at the en
 3. An approval is a decision about one state of the world. Tonight the plant moved from version 0 to 1 while the human was deciding, and the approved payload (which was valid for version 0) was refused by the compare-and-set. Without the version, the stale change would have been applied over the newer one.
 
 </details>
+
+## 2026-10-23 (overnight, autonomous): Lab 0.5, one trace per agent run
+
+- **What was built:**
+  - spans in the lab 0.4 graph through the OpenTelemetry API only (`chat {model}`, `execute_tool {name}`, `validate final_answer`, `repair`, `approval`), with GenAI semantic-convention attributes and `forge.*` for the rest ([ADR 0011](adr/0011-trace-the-graph-with-otel-genai-conventions.md)),
+  - `labs/lab05_tracing/`: the SDK side, a run span (`invoke_agent forge-lab-tank`), a JSONL file exporter, an in-memory exporter for the tests, and a span-tree printer,
+  - tests that assert the span tree, the attributes, error marking, the repair counters and the approval span.
+- **Reading one live trace together** (`tests/labs/fixtures/lab05_live_trace.jsonl`, gpt-oss-20b, "compare 1 h and 3 h"):
+  - **Shape:** one root, `invoke_agent`, with seven children in order: chat, execute_tool, chat, execute_tool, chat, validate final_answer. Every span shares one trace id and has the root as its parent.
+  - **Time:** almost all of the run's wall time is inside the three `chat` spans; the tool spans round to zero. The latency budget is the model.
+  - **Tokens:** `gen_ai.usage.input_tokens` grows with every `chat`, because the whole transcript is resent each time. That is lab 0.1's lesson, visible without reading any code.
+  - **Reasoning:** the tool-call turns produce more output tokens than the final answer. That is gpt-oss's reasoning, paid for even though we never send it back.
+- **Break-it experiment:** an exporter that raises `ConnectionError` ("the collector is down"). The agent finished normally; the SDK's `SimpleSpanProcessor` caught and logged the error. Observability fails open. A second failure was real rather than injected: the JSONL formatter used `os.linesep` on a text-mode file, so every line ended in CR CR LF on Windows. Fixed, and the test now reads the file as a consumer would. (The first version of that test read raw bytes and would not have caught the bug. I checked it against the old formatter.)
+- **What I skipped learning:**
+  - the API/SDK split: why library code must only use the API, and what a no-op tracer is,
+  - span processors and exporters (simple versus batch, and why services batch),
+  - context propagation: why spans created inside LangGraph nodes nest under the run span (same thread, contextvars), and how W3C `traceparent` would carry a trace across MCP over HTTP (not done tonight),
+  - the GenAI semantic conventions (`invoke_agent`, `chat`, `execute_tool`; `gen_ai.provider.name` replacing `gen_ai.system`), and why they are pinned,
+  - Arize Phoenix: deferred, because it needs a collector running.
+- **Interview question it answers:** "How would you debug one bad agent run in production? What is in your traces, and what did you deliberately leave out?"
+
+**Predict:**
+
+1. Build the graph without passing a tracer, and with no SDK installed. How many spans get exported?
+2. The model makes three invalid tool calls in a row (repair budget 2). How many `repair` spans are there, and what is `forge.repair.exhausted` on each?
+3. A run pauses for approval and is resumed. How many traces do you get, and what ties them together?
+
+<details><summary>Answers</summary>
+
+1. None. The API's default tracer is a no-op, so library code costs nothing until an application installs a provider.
+2. Three, with `exhausted` False, False, True. The third pushes `invalid` to 3, past the budget of 2, and the run stops at `repair_budget`.
+3. Two: each `invoke` is its own trace. `gen_ai.conversation.id` (the LangGraph thread id) ties them together; span links would tie them more strongly.
+
+</details>
+
+**Explain back:**
+
+1. Why does the graph only use the OpenTelemetry API and never the SDK?
+2. What did you leave out of the spans on purpose, and why?
+3. Read the live trace: where does the time go, and why does `input_tokens` grow?
+
+<details><summary>Answers to check mine against</summary>
+
+1. The graph is library code. The application decides whether and where to export, so with no provider the spans are free no-ops, and tests inject their own in-memory provider without global state.
+2. Prompts and completions, because they can hold sensitive data and the conventions make capturing them opt-in. Only metadata is kept (model, tokens, finish reasons, tool name and truncated arguments, validation verdicts).
+3. Almost all of the time is in the `chat` spans, waiting for the model; the tools are local arithmetic. Input grows because the API is stateless: every call resends the whole transcript, including the earlier tool calls and results.
+
+</details>

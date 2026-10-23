@@ -15,7 +15,7 @@ Resume from this file after a context reset. Branch: `overnight/2026-10-23`, sta
 
 | Used | Left | Last update |
 |------|------|-------------|
-| 71 | 229 | 23:23, after item C |
+| 74 | 226 | 23:33, after item D |
 
 ## Queue
 
@@ -24,13 +24,13 @@ Resume from this file after a context reset. Branch: `overnight/2026-10-23`, sta
 | A. Live runs of labs 0.1 and 0.2 | done | 646cbcb, 9e61de3, d687ba1, a5f0675, 4b55e6e | Two contract failures found live and fixed (ADR 0005); tool-result injection obeyed by the model, caught by grounding |
 | B. Lab 0.3: MCP | done | b6a4b67, beaf000, 76d18d3, 6024f21, 17cb61e | stdio and HTTP both run live; tool-poisoning break-it led to tool pinning (ADR 0008) |
 | C. Lab 0.4: LangGraph (+ approval interrupt stretch) | done, stretch included | c4df7e0, 4596052, a40d379 | live question + live approved setpoint; stale-state break-it refused by compare-and-set |
-| D. Lab 0.5: tracing | in progress | | |
-| E. Lab 0.6: small eval | todo | | |
+| D. Lab 0.5: tracing | done | 6f51180, 77eee7b, fffff08 | live trace kept as fixture; collector-down break-it fails open; Windows CRLF bug in JSONL exporter found and fixed |
+| E. Lab 0.6: small eval | in progress | | |
 | Final report | todo | | |
 
 ## Next action
 
-D: add opentelemetry-api/sdk (+ semantic-conventions), check GenAI attributes in the installed version, instrument lab 0.4 (run span > model/tool/validation/repair spans), console/file exporter for runs, in-memory exporter test of the span tree, ADR.
+E: write 10-20 cases (expected tool calls, grounded answers, adversarial), harness with results file (git SHA, model, dataset hash, timestamp), pass@1 and pass^k; run offline (scripted model, harness self-test), then live if the budget allows (k=5 needs about 5 x cases x 2-3 requests).
 
 ## Decisions to review (autonomous)
 
@@ -42,6 +42,7 @@ D: add opentelemetry-api/sdk (+ semantic-conventions), check GenAI attributes in
 - ADR 0008: tool pinning by hash; canonical JSON close to but not exactly RFC 8785.
 - ADR 0009: lab 0.4 graph: raw SDK in nodes, plain-data state, budgets in state, schema+grounding in one node.
 - ADR 0010: approval tokens HMAC-signed, single attempt, 300 s TTL, payload hash + plant_state_version, verified by the plant.
+- ADR 0011: OTel API in the graph, SDK in the lab; GenAI semconv 0.66b1 (incubating, pinned); no prompt content in spans; Phoenix deferred.
 
 ## Live findings log
 
