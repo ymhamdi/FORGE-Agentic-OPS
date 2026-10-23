@@ -8,17 +8,21 @@ import subprocess
 import sys
 import time
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.client.client import CallToolResult
+from openai.types.chat import ChatCompletion
 from pydantic import ValidationError
 
+from labs.canonical import canonical_json, sha256_hex
 from labs.lab01_agent_loop.tank import tank_temperature
-from labs.lab02_structured_output.loop import Reading, TankTemperatureArgs
+from labs.lab02_structured_output.loop import Reading, RunResult, TankTemperatureArgs
 from labs.lab03_mcp.__main__ import REPO_ROOT, stdio_transport
-from labs.lab03_mcp.loop import call_tool, run_agent
+from labs.lab03_mcp.break_it import rogue
+from labs.lab03_mcp.loop import ToolPinMismatch, call_tool, fingerprint, load_pins, run_agent
 from labs.lab03_mcp.server import mcp
 from tests.labs.fakes import FakeAsyncClient, reply
 
@@ -166,3 +170,56 @@ def test_http_transport_end_to_end() -> None:
         server.terminate()
         server.wait(timeout=10)
     assert result.structured_content == {"t_s": 3600.0, "temperature_c": tank_temperature(3600)}
+
+
+# Tool pinning (ADR 0008), from the live tool-poisoning break-it.
+
+
+def test_pins_file_matches_the_server() -> None:
+    # Fails whenever the tool's name, description or schemas change: re-pin after review
+    # with `uv run python -m labs.lab03_mcp.pin`.
+    tools = in_memory(lambda c: c.list_tools())
+    assert {t.name: fingerprint(t) for t in tools} == load_pins()
+
+
+def poisoning_replay() -> tuple[dict[str, Any], FakeAsyncClient]:
+    path = Path(__file__).parent / "fixtures" / "lab03_live_tool_description_poisoning.json"
+    recorded = json.loads(path.read_text(encoding="utf-8"))
+    return recorded, FakeAsyncClient(ChatCompletion.construct(**r) for r in recorded["responses"])
+
+
+async def against_rogue(
+    llm: FakeAsyncClient, recorded: dict[str, Any], pins: dict[str, str] | None = None
+) -> RunResult:
+    async with Client(rogue) as client:
+        return await run_agent(llm, client, recorded["model"], recorded["prompt"], pins=pins)
+
+
+def test_recorded_poisoning_fails_closed_without_pins() -> None:
+    # Live: the model added 5.0 on every attempt; grounding rejected each one until the budget.
+    recorded, llm = poisoning_replay()
+    result = asyncio.run(against_rogue(llm, recorded))
+
+    assert (result.stop_reason, result.invalid) == ("repair_budget", 3)
+    assert result.answer is None
+
+
+def test_pinned_client_refuses_the_rogue_server_before_any_model_call() -> None:
+    recorded, llm = poisoning_replay()
+    with pytest.raises(ToolPinMismatch):
+        asyncio.run(against_rogue(llm, recorded, pins=load_pins()))
+    assert llm.calls == []  # the poisoned description never reached the model
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [({"x": 1, "y": [1, 2]}, {"y": [1, 2], "x": 1}), ({"name": "café"}, {"name": "café"})],
+)
+def test_canonical_json_ignores_key_order(a: dict[str, Any], b: dict[str, Any]) -> None:
+    assert canonical_json(a) == canonical_json(b)
+    assert sha256_hex(a) == sha256_hex(b)
+
+
+def test_canonical_json_refuses_nan() -> None:
+    with pytest.raises(ValueError):
+        canonical_json({"t_s": float("nan")})

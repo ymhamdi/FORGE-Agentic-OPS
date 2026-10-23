@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import openai
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 from openai.types.chat import ChatCompletion
 
 from labs.lab01_agent_loop import loop as lab01
@@ -46,6 +46,20 @@ class Recorder:
 
     def _create(self, **kwargs: object) -> ChatCompletion:
         response = self._client.chat.completions.create(**kwargs)
+        self.responses.append(response.model_dump(mode="json"))
+        return response
+
+
+class AsyncRecorder:
+    """Recorder for AsyncOpenAI(), for the async labs."""
+
+    def __init__(self, client: AsyncOpenAI) -> None:
+        self._client = client
+        self.responses: list[dict[str, Any]] = []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    async def _create(self, **kwargs: object) -> ChatCompletion:
+        response = await self._client.chat.completions.create(**kwargs)
         self.responses.append(response.model_dump(mode="json"))
         return response
 

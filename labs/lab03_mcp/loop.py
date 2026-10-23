@@ -8,6 +8,7 @@ The caller owns the MCP connection: open `async with client:` around run_agent.
 """
 
 import json
+from pathlib import Path
 from typing import Any
 
 from fastmcp import Client
@@ -16,6 +17,7 @@ from mcp.types import Tool
 from openai import AsyncOpenAI
 from pydantic import ValidationError
 
+from labs.canonical import sha256_hex
 from labs.lab01_agent_loop.loop import assistant_message
 from labs.lab02_structured_output.loop import (
     SYSTEM_PROMPT,
@@ -26,9 +28,37 @@ from labs.lab02_structured_output.loop import (
     feedback,
 )
 
+PINS_FILE = Path(__file__).with_name("pins.json")
+
 
 def _dump(obj: object) -> str:
     return json.dumps(obj, default=str)
+
+
+class ToolPinMismatch(Exception):
+    """A server lists a tool that differs from the reviewed, pinned version."""
+
+
+def fingerprint(tool: Tool) -> str:
+    """sha256 of everything the model reads about a tool, the description included (ADR 0008)."""
+    return sha256_hex(
+        {
+            "name": tool.name,
+            "description": tool.description,
+            "input_schema": tool.input_schema,
+            "output_schema": tool.output_schema,
+        }
+    )
+
+
+def check_pins(tools: list[Tool], pins: dict[str, str]) -> None:
+    for t in tools:
+        if pins.get(t.name) != fingerprint(t):
+            raise ToolPinMismatch(f"{t.name!r} does not match its pin: review the server first")
+
+
+def load_pins() -> dict[str, str]:
+    return json.loads(PINS_FILE.read_text(encoding="utf-8"))
 
 
 def openai_tools(tools: list[Tool]) -> list[dict[str, Any]]:
@@ -81,8 +111,12 @@ async def run_agent(
     question: str,
     max_steps: int = 6,
     repair_budget: int = 2,
+    pins: dict[str, str] | None = None,
 ) -> RunResult:
-    tools = openai_tools(await mcp.list_tools())
+    listed = await mcp.list_tools()
+    if pins is not None:  # before the model sees a single description
+        check_pins(listed, pins)
+    tools = openai_tools(listed)
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": question},

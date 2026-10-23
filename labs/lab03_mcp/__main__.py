@@ -15,7 +15,7 @@ from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 
 from labs.lab01_agent_loop.llm import budget_from_env, fast_model, make_async_client
-from labs.lab03_mcp.loop import run_agent
+from labs.lab03_mcp.loop import load_pins, run_agent
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_QUESTION = "What's the tank temperature after 2 hours?"
@@ -42,7 +42,7 @@ async def main() -> None:
 
     model = fast_model()
     async with Client(args.http or stdio_transport()) as mcp:
-        result = await run_agent(make_async_client(), mcp, model, question)
+        result = await run_agent(make_async_client(), mcp, model, question, pins=load_pins())
 
     for msg in result.messages[2:]:
         for tc in msg.get("tool_calls", []):
